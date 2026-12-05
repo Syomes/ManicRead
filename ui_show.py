@@ -1,4 +1,4 @@
-from nicegui import ui
+from nicegui import app, ui
 from datetime import datetime, date
 import json
 # from nicegui_toolkit import inject_layout_tool
@@ -93,7 +93,7 @@ class UIRenderer():
             let lastCursorTime = null;
             const screenshot_container = document.getElementById('daily-screenshot-container');
             function initChart(data, date_str) {{
-                chart = Highcharts.chart('daily-gantt-graph', {{
+                chart = Highcharts.chart('daily-gantt-graph', Highcharts.merge({{
                     time: {{
                         timezoneOffset: {-offset} * 60
                     }},
@@ -160,7 +160,8 @@ class UIRenderer():
                     rangeSelector: {{
                         enabled: true
                     }}
-                }});
+                }}, hcTheme()));
+                window.dailyChart = chart;
                 chart.container.addEventListener('mousemove', function(e) {{
                     if (hoveredPoint) {{
                         const rawTitle = hoveredPoint?.rawTitle;
@@ -188,6 +189,7 @@ class UIRenderer():
         
             if (chart) {{
                 chart.series[0].setData({chart_data});
+                chart.update(hcTheme());
             }} else {{
                 initChart({chart_data}, '{date_str}');
             }}
@@ -217,7 +219,7 @@ class UIRenderer():
         chart_data = json.dumps(series_data, ensure_ascii=False)
     
         ui.run_javascript(f"""
-            window.periodChart = Highcharts.chart('period-gantt-graph', {{
+            window.periodChart = Highcharts.chart('period-gantt-graph', Highcharts.merge({{
                 chart: {{
                     type: 'column', height: 500
                 }},
@@ -258,7 +260,7 @@ class UIRenderer():
                     data: {chart_data},
                     colorByPoint: false
                 }}]
-            }});
+            }}));
         """)
 
     def daily_chart_update(self, e):
@@ -277,21 +279,32 @@ class UIRenderer():
             end_date_str = None
         self.period_render(start_date_str, end_date_str)
 
-    def create_interface(self):
+    def tab_change(self, e):
+        if e.value == 'Period':
+            self.period_render()
+
+    def dark_change(self, e):
+        self.dark_mode.value = e.value
+        ui.timer(0.1, lambda: ui.run_javascript('hcRefreshTheme()'), once=True)
+
+    def create_interface(self, dark=None):
         with ui.header(elevated=True).style('background-color: #3874c8; padding-top: 2px; padding-bottom: 2px;').classes('items-center justify-between'):
             ui.label('ManicRead').style('font-size: 24px; font-weight: bold;')
-            with ui.tabs(on_change=lambda e: self.period_render() if e.value == 'Period' else None) as tabs:
-                ui.tab('Daily', icon='schedule').props('no-caps style="font-size: 10px;"')
-                ui.tab('Period', icon='equalizer').props('no-caps style="font-size: 10px;"')
+            with ui.row().classes('items-center no-wrap'):
+                self.dark_mode = ui.dark_mode(dark)
+                ui.toggle({None: 'auto', False: 'light', True: 'dark'}, value=dark, on_change=self.dark_change).props('no-caps dense')
+                with ui.tabs(on_change=self.tab_change) as tabs:
+                    ui.tab('Daily', icon='schedule').props('no-caps style="font-size: 10px;"')
+                    ui.tab('Period', icon='equalizer').props('no-caps style="font-size: 10px;"')
 
         # 页面创建
         with ui.tab_panels(tabs, value='Daily').style('align-self: stretch;'):
             with ui.tab_panel('Daily'):
                 with ui.column().style('align-self: stretch;'):
-                    with ui.button(icon='calendar_month').props('round flat color="white').tooltip('Select a date'):
+                    with ui.button(icon='calendar_month').props('round flat color=white').tooltip('Select a date'):
                         with ui.menu():
                             formatted_dates = {datetime.strptime(date_str, "%Y-%m-%d").strftime("%Y/%m/%d") for date_str in self.db.get_available_dates()}
-                            ui.date(value=date.today(), on_change=self.daily_chart_update).style('align-self: center;').props(f'''options="{formatted_dates}"''')
+                            ui.date(value=str(date.today()), on_change=self.daily_chart_update).style('align-self: center;').props(f'''options="{formatted_dates}"''')
 
                     ui.card().style('align-self: stretch;').props('id=daily-gantt-graph') # 图像显示容器
                     with ui.row().style('align-self: stretch; animation: fade-out 1s ease forwards'):
@@ -305,7 +318,7 @@ class UIRenderer():
 
             with ui.tab_panel('Period'):
                 with ui.column().style('align-self: stretch;'):
-                    with ui.button(icon='calendar_month').props('round flat color="white').tooltip('Select a date'):
+                    with ui.button(icon='calendar_month').props('round flat color=white').tooltip('Select a date'):
                         with ui.menu():
                             ui.date({'from': str(datetime.now().replace(day=1).date()), 'to': str(datetime.now().date())}, on_change=self.period_chart_update).style('align-self: center;').props('range')
                     

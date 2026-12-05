@@ -21,6 +21,21 @@ ui.add_css("""
            opacity: 1;
         }
     }
+
+    body.body--dark .highcharts-background,
+    body.body--dark .highcharts-label-box,
+    body.body--dark .highcharts-tooltip-box { fill: #1d1d1d !important; }
+    body.body--dark .highcharts-plot-border { stroke: #404040; }
+    body.body--dark .highcharts-axis-line,
+    body.body--dark .highcharts-tick { stroke: #6b6b6b; }
+    body.body--dark .highcharts-grid-line { stroke: #333333; }
+    body.body--dark .highcharts-series .highcharts-point { stroke: #1d1d1d; }
+    body.body--dark .highcharts-text-outline { fill: #1d1d1d !important; stroke: #1d1d1d !important; }
+    body.body--dark .highcharts-tooltip-box { stroke: rgba(255, 255, 255, 0.28) !important; }
+    body.body--dark .highcharts-button-box { fill: #2b2b2b !important; stroke: #5a5a5a !important; }
+    body.body--dark .highcharts-button-symbol { stroke: #c8c8c8 !important; }
+    body.body--dark .highcharts-contextmenu ul { background: #1d1d1d; }
+    body.body--dark .highcharts-menu-item:hover { background: #333333; }
 """)
 
 ui.add_head_html("""
@@ -29,6 +44,60 @@ ui.add_head_html("""
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highcharts/11.4.3/modules/xrange.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highcharts/11.4.3/modules/exporting.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highcharts/11.4.3/modules/accessibility.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <script>
+        function hcTheme() {
+            const dark = document.body.classList.contains('body--dark');
+            const text = dark ? '#ffffff' : '#333333';
+            const muted = dark ? '#9e9e9e' : '#666666';
+            return {
+                chart: {
+                    backgroundColor: dark ? '#1d1d1d' : '#ffffff',
+                    plotBorderColor: dark ? '#404040' : '#cccccc',
+                    style: { color: text },
+                },
+                title: { style: { color: text } },
+                subtitle: { style: { color: muted } },
+                credits: { style: { color: muted } },
+                xAxis: {
+                    lineColor: dark ? '#6b6b6b' : '#333333',
+                    tickColor: dark ? '#6b6b6b' : '#333333',
+                    gridLineColor: dark ? '#333333' : '#e6e6e6',
+                    labels: { style: { color: text } },
+                    title: { style: { color: muted } },
+                },
+                yAxis: {
+                    lineColor: dark ? '#6b6b6b' : '#333333',
+                    tickColor: dark ? '#6b6b6b' : '#333333',
+                    gridLineColor: dark ? '#333333' : '#e6e6e6',
+                    labels: { style: { color: text } },
+                    title: { style: { color: muted } },
+                },
+                legend: {
+                    itemStyle: { color: text },
+                    itemHoverStyle: { color: dark ? '#ffffff' : '#000000' },
+                },
+                tooltip: {
+                    backgroundColor: dark ? 'rgba(43, 43, 43, 0.95)' : 'rgba(255, 255, 255, 0.85)',
+                    borderColor: dark ? 'rgba(255, 255, 255, 0.28)' : '#666666',
+                    style: { color: text },
+                },
+                plotOptions: {
+                    series: {
+                        dataLabels: { style: { color: text, textOutline: '4px contrast' } },
+                    },
+                    column: {
+                        dataLabels: { style: { color: text, textOutline: '4px contrast' } },
+                    },
+                },
+            };
+        }
+        function hcRefreshTheme() {
+            Highcharts.setOptions(hcTheme());
+            [window.dailyChart, window.periodChart].forEach(chart => {
+                if (chart) chart.update(hcTheme());
+            });
+        }
+    </script>
 """)
 
 @app.get('/api/screenshot')
@@ -71,4 +140,4 @@ def get_screenshot(date: str = Query(...), time: str = Query(...)):
 
 renderer.create_interface()
 
-ui.run(title='ManicRead')
+ui.run(title='ManicRead', port=8125)
